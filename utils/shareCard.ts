@@ -131,55 +131,98 @@ const isShortString = (value: unknown): value is string =>
   value.length > 0 &&
   value.length <= MAX_STRING_LENGTH;
 
-/** Syntactic address check only (0x-hex or plausible ENS-ish name). */
-const isPlausibleAddress = (value: unknown): value is string =>
+/**
+ * Everything textual on a card is rendered on defisim.xyz pages, titles and
+ * images, but the payload can come from anyone: from the mint endpoint, or
+ * from an inline link nobody minted. So each string has to look like what it
+ * claims to be, which keeps cards from carrying phishing copy or links.
+ */
+const MARKET_ID = /^[A-Z0-9_]{1,60}$/;
+/** e.g. "BNB Chain v3", "Ethereum v4 Ethena Correlated" */
+const MARKET_TITLE =
+  /^[A-Za-z]{1,20}(?: [A-Za-z]{1,20})? v\d(?: [A-Za-z]{1,20}){0,3}$/;
+/** Also a file name under public/icons, so it must never contain a path. */
+const NETWORK_ICON = /^[a-z0-9-]{1,30}$/;
+/** e.g. "WETH", "USD₮0", "PT-sUSDE-25SEP2025", "PT Ethena sUSDE 25SEP2025" */
+const SYMBOL = /^(?:PT )?[A-Za-z0-9₮$€£_.+-]+(?: [A-Za-z0-9_.+-]+){0,3}$/;
+/** Dots appear in bridged symbols only ("USDC.e", "BTC.b", "m.USDC"); any
+ * other use could spell a domain name. */
+const BRIDGED_SYMBOL = /^(?:m\.[A-Za-z0-9]+|[A-Za-z0-9]+\.[eb])$/;
+/** Date can't represent more than this many seconds; formatting would throw. */
+const MAX_UNIX_SECONDS = 8.64e12;
+
+const isMatch = (value: unknown, pattern: RegExp): value is string =>
+  isShortString(value) && pattern.test(value);
+
+const isSymbol = (value: unknown): value is string =>
+  isMatch(value, SYMBOL) &&
+  value.length <= 40 &&
+  (!value.includes(".") || BRIDGED_SYMBOL.test(value));
+
+const isTimestamp = (value: unknown): value is number =>
+  isFiniteNumber(value) && value > 0 && value <= MAX_UNIX_SECONDS;
+
+/** A 0x address or .eth name: the only things the app itself can open. */
+export const isShareableAddress = (value: unknown): value is string =>
   isShortString(value) &&
-  (/^0x[0-9a-fA-F]{40}$/.test(value) || /^[\w.-]{3,}\.[a-z]{2,}$/i.test(value));
+  (/^0x[0-9a-fA-F]{40}$/.test(value) || /^[\w.-]+\.eth$/i.test(value));
 
-const validateBase = (input: any): boolean =>
-  !!input &&
-  typeof input === "object" &&
-  input.v === SHARE_CARD_VERSION &&
-  isPlausibleAddress(input.a) &&
-  isShortString(input.m) &&
-  isShortString(input.mt) &&
-  isShortString(input.ni) &&
-  isFiniteNumber(input.asOf) &&
-  input.asOf > 0;
+// Each validator rebuilds its value from known fields, so anything extra an
+// untrusted payload carries is dropped rather than stored or served.
 
-const validateCard = (input: any): ShareCard | null => {
-  if (!validateBase(input)) return null;
+const cleanBase = (input: any): ShareCardBase | null => {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    input.v !== SHARE_CARD_VERSION ||
+    !isShareableAddress(input.a) ||
+    !isMatch(input.m, MARKET_ID) ||
+    !isMatch(input.mt, MARKET_TITLE) ||
+    !isMatch(input.ni, NETWORK_ICON) ||
+    !isTimestamp(input.asOf)
+  ) {
+    return null;
+  }
+  const { v, a, m, mt, ni, asOf } = input;
+  return { v, a, m, mt, ni, asOf };
+};
+
+const isSymbolAmount = (entry: any): entry is [string, number] =>
+  Array.isArray(entry) &&
+  entry.length === 2 &&
+  isSymbol(entry[0]) &&
+  isFiniteNumber(entry[1]);
+
+const cleanCard = (input: any): ShareCard | null => {
+  const base = cleanBase(input);
+  if (!base) return null;
   if (input.k === "interest") {
+    const { net, earned, paid, since, top } = input;
     if (
-      !isFiniteNumber(input.net) ||
-      !isFiniteNumber(input.earned) ||
-      !isFiniteNumber(input.paid) ||
-      !(input.since === null || isFiniteNumber(input.since)) ||
-      !Array.isArray(input.top) ||
-      input.top.length > MAX_LIST_ITEMS ||
-      !input.top.every(
-        (entry: any) =>
-          Array.isArray(entry) &&
-          entry.length === 2 &&
-          isShortString(entry[0]) &&
-          isFiniteNumber(entry[1]),
-      )
+      !isFiniteNumber(net) ||
+      !isFiniteNumber(earned) ||
+      !isFiniteNumber(paid) ||
+      !(since === null || isTimestamp(since)) ||
+      !Array.isArray(top) ||
+      top.length > MAX_LIST_ITEMS ||
+      !top.every(isSymbolAmount)
     ) {
       return null;
     }
-    return input as InterestShareCard;
+    return { ...base, k: "interest", net, earned, paid, since, top };
   }
   if (input.k === "liq") {
+    const { hf, sim, drops } = input;
     if (
-      !isFiniteNumber(input.hf) ||
-      typeof input.sim !== "boolean" ||
-      !Array.isArray(input.drops) ||
-      input.drops.length === 0 ||
-      input.drops.length > MAX_LIST_ITEMS ||
-      !input.drops.every(
+      !isFiniteNumber(hf) ||
+      typeof sim !== "boolean" ||
+      !Array.isArray(drops) ||
+      drops.length === 0 ||
+      drops.length > MAX_LIST_ITEMS ||
+      !drops.every(
         (drop: any) =>
           !!drop &&
-          isShortString(drop.s) &&
+          isSymbol(drop.s) &&
           isFiniteNumber(drop.from) &&
           isFiniteNumber(drop.to) &&
           isFiniteNumber(drop.pct),
@@ -187,77 +230,92 @@ const validateCard = (input: any): ShareCard | null => {
     ) {
       return null;
     }
-    return input as LiquidationShareCard;
+    return {
+      ...base,
+      k: "liq",
+      hf,
+      sim,
+      drops: drops.map(({ s, from, to, pct }: any) => ({ s, from, to, pct })),
+    };
   }
   if (input.k === "position") {
+    const { hf, sim, borrowedUSD, availableUSD, suppliedUSD, netUSD } = input;
     if (
-      !isFiniteNumber(input.hf) ||
-      typeof input.sim !== "boolean" ||
-      !isFiniteNumber(input.borrowedUSD) ||
-      !isFiniteNumber(input.availableUSD) ||
-      !isFiniteNumber(input.suppliedUSD) ||
-      !isFiniteNumber(input.netUSD)
+      !isFiniteNumber(hf) ||
+      typeof sim !== "boolean" ||
+      !isFiniteNumber(borrowedUSD) ||
+      !isFiniteNumber(availableUSD) ||
+      !isFiniteNumber(suppliedUSD) ||
+      !isFiniteNumber(netUSD)
     ) {
       return null;
     }
-    return input as PositionShareCard;
+    return {
+      ...base,
+      k: "position",
+      hf,
+      sim,
+      borrowedUSD,
+      availableUSD,
+      suppliedUSD,
+      netUSD,
+    };
   }
   return null;
 };
 
-const validateSimOp = (input: any): input is SimOp => {
-  if (!input || typeof input !== "object" || !isShortString(input.s))
-    return false;
-  switch (input.op) {
+const cleanSimOp = (input: any): SimOp | null => {
+  if (!input || typeof input !== "object" || !isSymbol(input.s)) return null;
+  const { op, s, t: side, n, on } = input;
+  switch (op) {
     case "addReserve":
     case "addBorrow":
-      return true;
+      return { op, s };
     case "removeAsset":
-      return input.t === "RESERVE" || input.t === "BORROW";
+      return side === "RESERVE" || side === "BORROW"
+        ? { op, s, t: side }
+        : null;
     case "reserveQty":
     case "borrowQty":
     case "price":
-      return isFiniteNumber(input.n) && input.n >= 0;
+      return isFiniteNumber(n) && n >= 0 ? { op, s, n } : null;
     case "collateral":
-      return typeof input.on === "boolean";
+      return typeof on === "boolean" ? { op, s, on } : null;
     default:
-      return false;
+      return null;
   }
 };
 
-const validateExpect = (input: any): input is ShareExpect => {
-  if (!input || typeof input !== "object") return false;
-  if (input.hf !== undefined && !isFiniteNumber(input.hf)) return false;
+const cleanExpect = (input: any): ShareExpect | null => {
+  if (!input || typeof input !== "object") return null;
+  const { hf, positions, prices } = input;
+  if (hf !== undefined && !isFiniteNumber(hf)) return null;
   if (
-    !Array.isArray(input.positions) ||
-    input.positions.length > 64 ||
-    !input.positions.every(
+    !Array.isArray(positions) ||
+    positions.length > 64 ||
+    !positions.every(
       (entry: any) =>
         Array.isArray(entry) &&
         entry.length === 3 &&
-        isShortString(entry[0]) &&
+        isSymbol(entry[0]) &&
         (entry[1] === "s" || entry[1] === "b") &&
         isFiniteNumber(entry[2]),
     )
   ) {
-    return false;
+    return null;
   }
-  if (input.prices !== undefined) {
-    if (
-      !Array.isArray(input.prices) ||
-      input.prices.length > MAX_LIST_ITEMS ||
-      !input.prices.every(
-        (entry: any) =>
-          Array.isArray(entry) &&
-          entry.length === 2 &&
-          isShortString(entry[0]) &&
-          isFiniteNumber(entry[1]),
-      )
-    ) {
-      return false;
-    }
+  if (
+    prices !== undefined &&
+    (!Array.isArray(prices) ||
+      prices.length > MAX_LIST_ITEMS ||
+      !prices.every(isSymbolAmount))
+  ) {
+    return null;
   }
-  return true;
+  const clean: ShareExpect = { positions };
+  if (hf !== undefined) clean.hf = hf;
+  if (prices !== undefined) clean.prices = prices;
+  return clean;
 };
 
 /**
@@ -270,18 +328,20 @@ export const validateSharePayload = (input: unknown): SharePayload | null => {
     if (!input || typeof input !== "object") return null;
     if (JSON.stringify(input).length > MAX_PAYLOAD_BYTES) return null;
     const raw = input as any;
-    const card = validateCard(raw.card);
+    const card = cleanCard(raw.card);
     if (!card) return null;
     const payload: SharePayload = { card };
     if (raw.simOps !== undefined) {
       if (!Array.isArray(raw.simOps) || raw.simOps.length > MAX_SIM_OPS)
         return null;
-      if (!raw.simOps.every(validateSimOp)) return null;
-      payload.simOps = raw.simOps;
+      const simOps: (SimOp | null)[] = raw.simOps.map(cleanSimOp);
+      if (!simOps.every((op) => op !== null)) return null;
+      payload.simOps = simOps;
     }
     if (raw.expect !== undefined) {
-      if (!validateExpect(raw.expect)) return null;
-      payload.expect = raw.expect;
+      const expect = cleanExpect(raw.expect);
+      if (!expect) return null;
+      payload.expect = expect;
     }
     return payload;
   } catch {

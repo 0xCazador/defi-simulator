@@ -128,6 +128,13 @@ const trimAssets = (assets: MarketReserveStat[]): MarketReserveStat[] =>
       usageAsCollateralEnabled: asset.usageAsCollateralEnabled,
     }));
 
+/** ethers puts the whole RPC URL in its errors, and here that URL carries the
+ * private server key. Build and function logs must not. */
+export const describeRpcError = (err: unknown): string =>
+  String((err as Error)?.message ?? err)
+    .replace(/(https?:\/\/[^/\s"\\]+)[^\s"\\,)]*/g, "$1/[redacted]")
+    .slice(0, 300);
+
 const fetchMarketEntry = async (
   market: AaveMarketDataType,
 ): Promise<MarketSnapshotEntry | null> => {
@@ -141,7 +148,9 @@ const fetchMarketEntry = async (
       assets: trimAssets(assets),
     };
   } catch (err) {
-    console.error(`Market snapshot: skipping ${market.id}`, err);
+    console.error(
+      `Market snapshot: skipping ${market.id}: ${describeRpcError(err)}`,
+    );
     return null;
   }
 };

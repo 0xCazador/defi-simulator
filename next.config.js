@@ -42,6 +42,9 @@ module.exports = withBundleAnalyzer({
   outputFileTracingIncludes: {
     "/api/og/[[...slug]]": ["./public/fonts/**", "./public/icons/**"],
   },
+  // next/image is unused. Turning optimization off closes the public
+  // /_next/image endpoint, a recurring source of critical advisories.
+  images: { unoptimized: true },
   productionBrowserSourceMaps: true,
   webpack: (config) => {
     // Custom .babelrc disables SWC, so Next adds optimizePackageImports

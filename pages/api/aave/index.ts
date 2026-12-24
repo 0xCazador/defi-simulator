@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { ethers } from "ethers";
+import { devOnlyRoute } from "../../../utils/devOnlyRoute";
 import {
   ReserveDataHumanized,
   UiPoolDataProvider,
@@ -622,4 +623,4 @@ const aaveUserSummaryToHealthFactor = (
   return hf;
 };
 
-export default handler;
+export default devOnlyRoute(handler);

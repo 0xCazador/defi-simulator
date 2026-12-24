@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import { ethers } from "ethers";
+import { devOnlyRoute } from "../../../../utils/devOnlyRoute";
 import { formatUnits } from "ethers/lib/utils";
 
 import { AaveMarketDataType, markets } from "../../../../hooks/useAaveData";
@@ -1188,4 +1189,4 @@ export const getAccrualManifest = async (
   return tasks;
 };
 
-export default handler;
+export default devOnlyRoute(handler);

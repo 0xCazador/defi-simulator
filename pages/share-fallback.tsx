@@ -14,7 +14,11 @@ import { Trans } from "@lingui/react/macro";
 import { t } from "@lingui/core/macro";
 
 import { markets } from "../hooks/useAaveData";
-import { getOgImageUrlForAddress, getSiteUrl } from "../utils/shareCard";
+import {
+  getOgImageUrlForAddress,
+  getSiteUrl,
+  isShareableAddress,
+} from "../utils/shareCard";
 import { loadServerI18n } from "../utils/serverI18n";
 
 type ShareFallbackProps = {
@@ -42,7 +46,7 @@ export const getServerSideProps: GetServerSideProps<
   const market = markets.find((m) => m.id === marketId);
   const marketTitle = market?.title;
 
-  const safeAddress = /^[\w.\-]+$/.test(address) ? address : "";
+  const safeAddress = isShareableAddress(address) ? address : "";
   const title = safeAddress
     ? `${safeAddress} — DeFi Simulator`
     : "DeFi Simulator";

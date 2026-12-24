@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { ethers } from "ethers";
 
+import { devOnlyRoute } from "../../../utils/devOnlyRoute";
+
 const allowedMethods = ["POST", "OPTIONS"];
 
 const handler = async (_req: NextApiRequest, res: NextApiResponse) => {
@@ -33,4 +35,4 @@ export const getResolvedAddress = async (address: string) => {
   return provider.resolveName(address);
 };
 
-export default handler;
+export default devOnlyRoute(handler);

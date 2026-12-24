@@ -39,7 +39,11 @@ import {
   renderCard,
   renderDefaultCard,
 } from "../../../utils/ogCard";
-import { SharePayload, decodeInlinePayload } from "../../../utils/shareCard";
+import {
+  SharePayload,
+  decodeInlinePayload,
+  isShareableAddress,
+} from "../../../utils/shareCard";
 import { getShare } from "../../../utils/shareStore";
 import { loadServerI18n } from "../../../utils/serverI18n";
 import { getTokenIconName } from "../../../components/TokenIcon";
@@ -170,7 +174,7 @@ const resolveIcons = async (payload: SharePayload): Promise<OgIcons> => {
 const sanitizeAddress = (value: string | undefined): string | undefined => {
   if (!value) return undefined;
   const trimmed = value.trim().slice(0, 60);
-  return /^[\w.\-…]+$/.test(trimmed) ? trimmed : undefined;
+  return isShareableAddress(trimmed) ? trimmed : undefined;
 };
 
 type OgRequest = {

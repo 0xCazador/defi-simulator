@@ -243,7 +243,7 @@ describe("/api/og", () => {
     await shareHandler(
       {
         method: "POST",
-        headers: {},
+        headers: { host: "defisim.xyz", origin: "https://defisim.xyz" },
         body: payload,
         query: {},
       } as unknown as NextApiRequest,

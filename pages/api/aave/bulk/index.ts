@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { devOnlyRoute } from "../../../../utils/devOnlyRoute";
 
 import {
   AaveMarketDataType,
@@ -44,4 +45,4 @@ const handler = async (_req: NextApiRequest, res: NextApiResponse) => {
   }
 };
 
-export default handler;
+export default devOnlyRoute(handler);

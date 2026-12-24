@@ -37,6 +37,7 @@ jest.mock("fs", () => {
 
 import { markets } from "../../hooks/useAaveData";
 import {
+  describeRpcError,
   getMarketSnapshot,
   resetMarketSnapshotMemo,
 } from "../../utils/marketSnapshot";
@@ -137,5 +138,16 @@ describe("getMarketSnapshot", () => {
       const source = markets.find((m) => m.id === market.id);
       expect(market.version).toBe(source?.v4 ? "v4" : "v3");
     });
+  });
+});
+
+describe("describeRpcError", () => {
+  it("never repeats the RPC key", () => {
+    const err = new Error(
+      'bad response (url="https://eth-mainnet.g.alchemy.com/v2/SECRETKEY", code=SERVER_ERROR)',
+    );
+    expect(describeRpcError(err)).toBe(
+      'bad response (url="https://eth-mainnet.g.alchemy.com/[redacted]", code=SERVER_ERROR)',
+    );
   });
 });
