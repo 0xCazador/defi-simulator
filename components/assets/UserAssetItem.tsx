@@ -136,6 +136,9 @@ export const UserAssetItem = memo(
             assetSymbol={assetSymbol}
             workingQuantity={workingQuantity}
             originalQuantity={originalQuantity}
+            referencePrice={
+              originalPrice || assetDetails.initialPriceInUSD || workingPrice
+            }
             isNewlyAddedBySimUser={isNewlyAddedBySimUser}
             setAssetQuantity={setAssetQuantity}
           />
@@ -150,6 +153,9 @@ export const UserAssetItem = memo(
             assetSymbol={assetSymbol}
             workingPrice={workingPrice}
             originalPrice={originalPrice}
+            referencePrice={
+              originalPrice || assetDetails.initialPriceInUSD || workingPrice
+            }
             setAssetPriceInUSD={setAssetPriceInUSD}
           />
         </Grid.Col>

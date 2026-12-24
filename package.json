@@ -42,7 +42,6 @@
     "ethers": "^5.8.0",
     "jest-fetch-mock": "^4.2.0",
     "next": "^16.5.3",
-    "nouislider": "^15.8.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-icons": "^5.7.0",

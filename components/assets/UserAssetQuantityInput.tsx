@@ -4,7 +4,8 @@ import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 
 import { formatTokenAmount } from "../../utils/formatTokenAmount";
-import { AssetSlider } from "./AssetSlider";
+import { quantityBounds } from "../../utils/springControl";
+import { AssetSpringControl } from "./AssetSpringControl";
 import { ResetInputValueIcon } from "./ResetInputValueIcon";
 import { ensureTinyNumberFormatting } from "./formatTinyNumber";
 
@@ -12,6 +13,8 @@ type UserAssetQuantityInputProps = {
   assetSymbol: string;
   workingQuantity: number;
   originalQuantity: number;
+  /** Market price in USD; sizes the control's limits. */
+  referencePrice: number;
   isNewlyAddedBySimUser: boolean;
   setAssetQuantity: (symbol: string, quantity: number) => void;
 };
@@ -20,6 +23,7 @@ export const UserAssetQuantityInput = ({
   assetSymbol,
   workingQuantity,
   originalQuantity,
+  referencePrice,
   isNewlyAddedBySimUser,
   setAssetQuantity,
 }: UserAssetQuantityInputProps) => {
@@ -43,6 +47,8 @@ export const UserAssetQuantityInput = ({
     if (value === workingQuantity) return;
     setAssetQuantity(assetSymbol, value);
   };
+
+  const { reference, max } = quantityBounds(originalQuantity, referencePrice);
 
   const resetIcon = (
     <ResetInputValueIcon
@@ -82,9 +88,12 @@ export const UserAssetQuantityInput = ({
         rightSection={resetIcon}
       />
 
-      <AssetSlider
-        defaultValue={workingQuantity}
-        onChange={(value) => handleChange(value)}
+      <AssetSpringControl
+        label={t`${assetSymbol} Quantity`}
+        value={workingQuantity}
+        reference={reference}
+        max={max}
+        onChange={(value) => setAssetQuantity(assetSymbol, value)}
       />
     </>
   );

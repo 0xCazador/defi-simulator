@@ -5,13 +5,16 @@ import { useLingui } from "@lingui/react";
 
 import { useFiatRates } from "../../hooks/useFiatData";
 import { parsePriceInput } from "../../utils/parsePriceInput";
-import { AssetSlider } from "./AssetSlider";
+import { priceBounds, priceDecimals } from "../../utils/springControl";
+import { AssetSpringControl } from "./AssetSpringControl";
 import { ResetInputValueIcon } from "./ResetInputValueIcon";
 
 type UserAssetPriceInputProps = {
   assetSymbol: string;
   workingPrice: number;
   originalPrice: number;
+  /** Market price in USD; sizes the control's limits. */
+  referencePrice: number;
   setAssetPriceInUSD: (symbol: string, price: number) => void;
 };
 
@@ -19,6 +22,7 @@ export const UserAssetPriceInput = ({
   assetSymbol,
   workingPrice,
   originalPrice,
+  referencePrice,
   setAssetPriceInUSD,
 }: UserAssetPriceInputProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,11 +32,22 @@ export const UserAssetPriceInput = ({
   const workingConvertedPrice = workingPrice * currentRate;
   const originalConvertedPrice = originalPrice * currentRate;
 
-  const formatPrice = (value: number) =>
-    new Intl.NumberFormat(i18n.locale, {
+  const getPriceDecimals = (value: number) =>
+    priceDecimals(
+      value,
+      new Intl.NumberFormat(i18n.locale, {
+        style: "currency",
+        currency: selectedCurrency,
+      }).resolvedOptions().maximumFractionDigits ?? 2,
+    );
+
+  const formatPrice = (value: number) => {
+    return new Intl.NumberFormat(i18n.locale, {
       style: "currency",
       currency: selectedCurrency,
+      maximumFractionDigits: getPriceDecimals(value),
     }).format(value);
+  };
 
   const formattedWorkingPrice: string = formatPrice(workingConvertedPrice);
 
@@ -69,9 +84,9 @@ export const UserAssetPriceInput = ({
     handleChange(originalConvertedPrice);
   };
 
-  const handleSliderChange = (value: number) => {
-    if (value && value < 0) return;
-    if (value === workingConvertedPrice) return;
+  const { reference, max } = priceBounds(referencePrice * currentRate);
+
+  const handleControlChange = (value: number) => {
     convertValueToUSDAndSet(assetSymbol, value);
     if (inputRef.current) {
       inputRef.current.value = formatPrice(value);
@@ -119,9 +134,14 @@ export const UserAssetPriceInput = ({
         )}
         rightSection={resetIcon}
       />
-      <AssetSlider
-        defaultValue={workingConvertedPrice}
-        onChange={handleSliderChange}
+      <AssetSpringControl
+        label={t`${assetSymbol} Price (${selectedCurrency})`}
+        value={workingConvertedPrice}
+        valueText={formattedWorkingPrice}
+        reference={reference}
+        max={max}
+        getMaxDecimals={getPriceDecimals}
+        onChange={handleControlChange}
       />
     </>
   );
