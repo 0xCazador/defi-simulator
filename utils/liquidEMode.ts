@@ -1,5 +1,7 @@
 import { ethers } from "ethers";
 
+import { MULTICALL3_ABI, MULTICALL3_ADDRESS } from "./multicall3";
+
 /**
  * Aave v3.2+ liquid eModes: category LTV/LT live on the eMode itself, and
  * each category has collateral/borrowable bitmaps keyed by reserve id.
@@ -160,25 +162,46 @@ export const fetchPoolAddress = async (
   return pap.getPool();
 };
 
-/** Map underlying asset → reserve id (bitmap index) for the given assets. */
+/**
+ * Map underlying asset → reserve id (bitmap index) for the given assets.
+ *
+ * Batched through Multicall3 so a market costs one RPC call, not one per
+ * reserve. Assets whose lookup reverts are omitted from the map.
+ */
 export const fetchReserveIds = async (
   provider: ethers.providers.Provider,
   poolAddress: string,
   underlyingAssets: string[],
 ): Promise<Map<string, number>> => {
-  const pool = new ethers.Contract(poolAddress, POOL_ABI, provider);
   const unique = [...new Set(underlyingAssets.map((a) => a.toLowerCase()))];
-  const entries = await Promise.all(
-    unique.map(async (asset) => {
-      try {
-        const data = await pool.getReserveData(asset);
-        return [asset, Number(data.id)] as const;
-      } catch {
-        return [asset, -1] as const;
-      }
-    }),
+  const ids = new Map<string, number>();
+  if (!unique.length) return ids;
+
+  const pool = new ethers.utils.Interface(POOL_ABI);
+  const multicall3 = new ethers.Contract(
+    MULTICALL3_ADDRESS,
+    MULTICALL3_ABI,
+    provider,
   );
-  return new Map(entries.filter(([, id]) => id >= 0));
+  const results: { success: boolean; returnData: string }[] =
+    await multicall3.callStatic.aggregate3(
+      unique.map((asset) => ({
+        target: poolAddress,
+        allowFailure: true,
+        callData: pool.encodeFunctionData("getReserveData", [asset]),
+      })),
+    );
+
+  results.forEach(({ success, returnData }, i) => {
+    if (!success) return;
+    try {
+      const data = pool.decodeFunctionResult("getReserveData", returnData);
+      ids.set(unique[i], Number(data.id));
+    } catch {
+      // Undecodable result: treat it like a revert and omit the asset.
+    }
+  });
+  return ids;
 };
 
 /**

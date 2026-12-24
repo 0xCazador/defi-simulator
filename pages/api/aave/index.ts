@@ -118,11 +118,6 @@ export const getAaveData = async (
   };
   const poolDataProviderContract = new UiPoolDataProvider(UiPoolDataCtx);
 
-  const poolAddressPromise = fetchPoolAddress(
-    provider,
-    addresses.LENDING_POOL_ADDRESS_PROVIDER,
-  );
-
   // Callers that fetch multiple markets resolve ENS once and pass the result
   // in; fall back to resolving here for single-market callers (API routes).
   const user =
@@ -164,17 +159,23 @@ export const getAaveData = async (
   // that one rather than enumerating the pool's whole set. Users not in an
   // eMode — including every market where the address holds nothing — need no
   // eMode calls at all. This has to wait on userReserves to know the id,
-  // which costs one extra round-trip for eMode users and saves ~40 RPC calls
+  // which costs eMode users extra round-trips and saves dozens of RPC calls
   // per market for everyone else.
-  const eModesPromise: Promise<EModeCategoryData[]> =
-    userReserves.userEmodeCategoryId
-      ? fetchEModeCategoryForUser(
-          provider,
-          poolAddressPromise,
-          userReserves.userEmodeCategoryId,
-          market.id,
-        )
-      : Promise.resolve([]);
+  //
+  // Reserve ids only index the category bitmaps, so they (and the Pool address
+  // both reads go through) are likewise needed only in an eMode.
+  const inEMode = !!userReserves.userEmodeCategoryId;
+  const poolAddressPromise = inEMode
+    ? fetchPoolAddress(provider, addresses.LENDING_POOL_ADDRESS_PROVIDER)
+    : null;
+  const eModesPromise: Promise<EModeCategoryData[]> = poolAddressPromise
+    ? fetchEModeCategoryForUser(
+        provider,
+        poolAddressPromise,
+        userReserves.userEmodeCategoryId,
+        market.id,
+      )
+    : Promise.resolve([]);
 
   const currentTimestamp = dayjs().unix();
 
@@ -204,13 +205,15 @@ export const getAaveData = async (
   const [eModes, reserveIds] = await Promise.all([
     eModesPromise,
     poolAddressPromise
-      .then((poolAddress) =>
-        fetchReserveIds(provider, poolAddress, underlyings),
-      )
-      .catch((err) => {
-        console.error(`Unable to fetch reserve ids for ${market.id}:`, err);
-        return new Map<string, number>();
-      }),
+      ? poolAddressPromise
+          .then((poolAddress) =>
+            fetchReserveIds(provider, poolAddress, underlyings),
+          )
+          .catch((err) => {
+            console.error(`Unable to fetch reserve ids for ${market.id}:`, err);
+            return new Map<string, number>();
+          })
+      : new Map<string, number>(),
   ]);
 
   const hf: HealthFactorData = aaveUserSummaryToHealthFactor(

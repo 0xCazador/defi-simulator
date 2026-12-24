@@ -40,12 +40,13 @@ jest.mock("ethers", () => {
 const fetchEModeCategory = jest.fn();
 const fetchEModeCategories = jest.fn();
 const fetchReserveIds = jest.fn();
+const fetchPoolAddress = jest.fn();
 
 jest.mock("../../utils/liquidEMode", () => {
   const actual = jest.requireActual("../../utils/liquidEMode");
   return {
     ...actual,
-    fetchPoolAddress: jest.fn(async () => "0xpool"),
+    fetchPoolAddress: (...args: unknown[]) => fetchPoolAddress(...args),
     fetchEModeCategory: (...args: unknown[]) => fetchEModeCategory(...args),
     fetchEModeCategories: (...args: unknown[]) => fetchEModeCategories(...args),
     fetchReserveIds: (...args: unknown[]) => fetchReserveIds(...args),
@@ -76,6 +77,7 @@ beforeEach(() => {
     reservesData: [],
     baseCurrencyData,
   });
+  fetchPoolAddress.mockResolvedValue("0xpool");
   fetchReserveIds.mockResolvedValue(new Map());
   fetchEModeCategory.mockResolvedValue(null);
 });
@@ -91,6 +93,9 @@ describe("getAaveData eMode fetching", () => {
 
     expect(fetchEModeCategory).not.toHaveBeenCalled();
     expect(fetchEModeCategories).not.toHaveBeenCalled();
+    // Only the bitmaps need reserve ids, and only eMode reads need the Pool.
+    expect(fetchReserveIds).not.toHaveBeenCalled();
+    expect(fetchPoolAddress).not.toHaveBeenCalled();
   });
 
   it("fetches only the user's active category when they are in an eMode", async () => {
@@ -115,6 +120,7 @@ describe("getAaveData eMode fetching", () => {
       "0xpool",
       5,
     );
+    expect(fetchReserveIds).toHaveBeenCalledTimes(1);
     // The full-pool scan must never be reached from this path.
     expect(fetchEModeCategories).not.toHaveBeenCalled();
     expect(data.fetchedData?.eModes).toEqual([

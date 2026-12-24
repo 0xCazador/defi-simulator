@@ -3,6 +3,7 @@ import {
   EMODE_SCAN_BATCH_SIZE,
   fetchEModeCategories,
   fetchEModeCategory,
+  fetchReserveIds,
   formatEModeLabel,
   isReserveInBitmap,
   resolveEffectiveRiskParams,
@@ -267,6 +268,56 @@ describe("fetchEModeCategories", () => {
     expect(categories).toHaveLength(1);
     expect(categories[0].label).toBe("");
     expect(categories[0].collateralBitmap).toBe("3");
+  });
+});
+
+describe("fetchReserveIds", () => {
+  const POOL = "0x00000000000000000000000000000000000000aa";
+  const WETH = "0x00000000000000000000000000000000000000E1";
+  const USDC = "0x00000000000000000000000000000000000000e2";
+  const BAD = "0x00000000000000000000000000000000000000e3";
+
+  /** ABI-encoded getReserveData result: 15 static words, id at index 7. */
+  const reserveData = (id: number) =>
+    ethers.utils.defaultAbiCoder.encode(
+      Array(15).fill("uint256"),
+      Array.from({ length: 15 }, (_, i) => (i === 7 ? id : 0)),
+    );
+
+  beforeEach(() => {
+    mockContract.mockReset();
+  });
+
+  it("reads every asset in one multicall, omitting failed lookups", async () => {
+    const aggregate3 = jest.fn(async () => [
+      { success: true, returnData: reserveData(0) },
+      { success: true, returnData: reserveData(3) },
+      { success: false, returnData: "0x" },
+    ]);
+    mockContract.mockImplementation(() => ({ callStatic: { aggregate3 } }));
+
+    const ids = await fetchReserveIds(provider, POOL, [
+      WETH,
+      WETH.toLowerCase(),
+      USDC,
+      BAD,
+    ]);
+
+    expect([...ids]).toEqual([
+      [WETH.toLowerCase(), 0],
+      [USDC, 3],
+    ]);
+    expect(aggregate3).toHaveBeenCalledTimes(1);
+    const [[calls]] = aggregate3.mock.calls as unknown as [
+      [{ target: string; allowFailure: boolean }[]],
+    ];
+    expect(calls).toHaveLength(3);
+    expect(calls.every((c) => c.target === POOL && c.allowFailure)).toBe(true);
+  });
+
+  it("makes no call when there are no assets", async () => {
+    expect((await fetchReserveIds(provider, POOL, [])).size).toBe(0);
+    expect(mockContract).not.toHaveBeenCalled();
   });
 });
 

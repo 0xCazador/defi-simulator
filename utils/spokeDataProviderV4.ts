@@ -6,6 +6,7 @@ import type {
   UserReserveDataHumanized,
 } from "@aave/contract-helpers";
 
+import { MULTICALL3_ABI, MULTICALL3_ADDRESS } from "./multicall3";
 import { encodeV4PositionRef } from "./spokeEventAccrual";
 
 /**
@@ -35,12 +36,6 @@ import { encodeV4PositionRef } from "./spokeEventAccrual";
  *   risk params come from the reserve where the user holds the largest
  *   position (falling back to the highest collateral factor).
  */
-
-const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11";
-
-const MULTICALL3_ABI = [
-  "function aggregate3(tuple(address target, bool allowFailure, bytes callData)[] calls) view returns (tuple(bool success, bytes returnData)[])",
-];
 
 const SPOKE_ABI = [
   "function getReserveCount() view returns (uint256)",
