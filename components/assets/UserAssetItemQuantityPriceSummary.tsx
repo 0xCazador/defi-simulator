@@ -22,12 +22,17 @@ export const UserAssetItemQuantityPriceSummary = ({
 
   return (
     <div>
-      {valuedDiffers && (
-        <Text fz="xs" c="dimmed" style={{ display: "block" }}>
-          = <LocalizedFiatDisplay valueUSD={originalValue} /> ➔
-        </Text>
-      )}
-      <Text mt={valuedDiffers ? 0 : 19} style={{ display: "block" }}>
+      {/* Always takes up its line, so the rows below don't move when an edit
+          makes it appear. */}
+      <Text
+        fz="xs"
+        c="dimmed"
+        style={{ visibility: valuedDiffers ? undefined : "hidden" }}
+        aria-hidden={!valuedDiffers}
+      >
+        = <LocalizedFiatDisplay valueUSD={originalValue} /> ➔
+      </Text>
+      <Text style={{ display: "block" }}>
         <LocalizedFiatDisplay valueUSD={workingValue} includeCurrencyCode />
       </Text>
     </div>

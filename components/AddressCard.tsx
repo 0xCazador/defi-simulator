@@ -1,9 +1,11 @@
+import { useRef } from "react";
 import { Trans } from "@lingui/react/macro";
 import { Alert, Button, Space } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { FiAlertTriangle } from "react-icons/fi";
 
 import { useAaveData, HealthFactorData, markets } from "../hooks/useAaveData";
+import { useMobileFieldEditing } from "../hooks/useMobileFieldEditing";
 import { HealthFactorAddressSummary } from "./position/HealthFactorAddressSummary";
 import { HealthFactorSkeleton } from "./position/HealthFactorSkeleton";
 import { HealthFactorSummary } from "./position/HealthFactorSummary";
@@ -31,6 +33,9 @@ const AddressCard = () => {
   const summaryOffset: number = summaryHeight
     ? Math.ceil(summaryHeight) + HERO_STICKY_TOP
     : 0;
+  const listsRef = useRef<HTMLDivElement>(null);
+  const summaryPanelRef = useRef<HTMLDivElement>(null);
+  const isEditingField = useMobileFieldEditing(listsRef, summaryPanelRef);
   const isIsolationMode: boolean = !!data?.workingData?.isInIsolationMode;
   const isError: boolean = !!data?.fetchError?.length;
   // Each market renders as soon as its own data arrives; other markets may
@@ -92,16 +97,26 @@ const AddressCard = () => {
               <HealthFactorSkeleton animate />
             ) : (
               <>
-                <HealthFactorSummary summaryRef={summaryRef} data={data} />
+                <HealthFactorSummary
+                  summaryRef={summaryRef}
+                  panelRef={summaryPanelRef}
+                  compact={isEditingField}
+                  data={data}
+                />
                 <ExtendedPositionDetails data={data} />
                 <LiquidationScenario
                   data={data}
                   applyLiquidationScenario={applyLiquidationScenario}
                 />
-                <UserReserveAssetList summaryOffset={summaryOffset} />
-                <Space h="xl" />
-                <Space h="xl" />
-                <UserBorrowedAssetList summaryOffset={summaryOffset} />
+                <div
+                  ref={listsRef}
+                  data-field-editing={isEditingField || undefined}
+                >
+                  <UserReserveAssetList summaryOffset={summaryOffset} />
+                  <Space h="xl" />
+                  <Space h="xl" />
+                  <UserBorrowedAssetList summaryOffset={summaryOffset} />
+                </div>
               </>
             )}
           </>

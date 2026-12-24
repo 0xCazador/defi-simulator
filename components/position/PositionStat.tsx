@@ -48,7 +48,7 @@ export const PositionStat = ({
       fz="xs"
       c="dimmed"
       className={classes.statValue}
-      style={{ visibility: differs ? "visible" : "hidden" }}
+      style={{ visibility: differs ? undefined : "hidden" }}
       aria-hidden={!differs}
     >
       {original} ➔

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { unformat } from "accounting";
 import { Indicator, TextInput } from "@mantine/core";
 import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 
 import { useFiatRates } from "../../hooks/useFiatData";
+import { parsePriceInput } from "../../utils/parsePriceInput";
 import { AssetSlider } from "./AssetSlider";
 import { ResetInputValueIcon } from "./ResetInputValueIcon";
 
@@ -99,7 +99,11 @@ export const UserAssetPriceInput = ({
         defaultValue={formattedWorkingPrice}
         label={t`${assetSymbol} Price (${selectedCurrency})`}
         labelProps={{ size: "sm" }}
-        onChange={(e) => handleChange(unformat(e.target.value))}
+        onChange={(e) =>
+          handleChange(parsePriceInput(e.target.value, i18n.locale))
+        }
+        inputMode="decimal"
+        autoComplete="off"
         onBlur={handleBlur}
         size="md"
         ref={inputRef}

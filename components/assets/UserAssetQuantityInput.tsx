@@ -67,6 +67,8 @@ export const UserAssetQuantityInput = ({
         onChange={(e) => handleChange(Number(e.target.value))}
         size="md"
         type="number"
+        inputMode="decimal"
+        autoComplete="off"
         inputWrapperOrder={["label", "error", "input", "description"]}
         inputContainer={(children) => (
           <Indicator

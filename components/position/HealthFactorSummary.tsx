@@ -1,4 +1,4 @@
-import { ReactElement, RefCallback } from "react";
+import { ReactElement, RefCallback, RefObject } from "react";
 import { formatNumber } from "accounting";
 import { Trans } from "@lingui/react/macro";
 import { Center, Flex, Group, Popover, SimpleGrid, Text } from "@mantine/core";
@@ -24,6 +24,10 @@ import classes from "./Position.module.css";
 type HealthFactorSummaryProps = {
   data: ImmutableObject<HealthFactorData>;
   summaryRef: RefCallback<HTMLDivElement | null>;
+  /** The visible pinned panel: the full card, or the bar when compact */
+  panelRef: RefObject<HTMLDivElement | null>;
+  /** Show a one-line bar instead, leaving room for the on-screen keyboard */
+  compact?: boolean;
 };
 
 /**
@@ -34,6 +38,8 @@ type HealthFactorSummaryProps = {
 export const HealthFactorSummary = ({
   data,
   summaryRef,
+  panelRef,
+  compact = false,
 }: HealthFactorSummaryProps) => {
   const { currentAddress, currentMarket } = useAaveData("");
 
@@ -133,8 +139,44 @@ export const HealthFactorSummary = ({
       );
 
   return (
-    <div ref={summaryRef} className={classes.heroWrapper}>
-      <div className={classes.heroCard}>
+    <div
+      ref={summaryRef}
+      className={classes.heroWrapper}
+      data-compact={compact || undefined}
+    >
+      {compact && (
+        <div ref={panelRef} className={classes.compactBar}>
+          <div className={classes.compactStat}>
+            <Text fz={11} lh={1.3} c="dimmed" truncate>
+              <Trans>Health Factor</Trans>
+            </Text>
+            <Text fw={700} lh={1.3} truncate c={`${hfColor}.4`}>
+              {healthFactorDiffers && (
+                <Text span inherit fw={400} c="dimmed">
+                  {`${originalHealthFactorDisplayable} ➔ `}
+                </Text>
+              )}
+              {data.workingData?.healthFactor === Infinity ? (
+                <FaInfinity style={{ verticalAlign: "middle" }} />
+              ) : (
+                healthFactorElem
+              )}
+            </Text>
+          </div>
+          <div className={classes.compactStat}>
+            <Text fz={11} lh={1.3} c="dimmed" truncate>
+              <Trans>{"Available to Borrow: "}</Trans>
+            </Text>
+            <Text fw={700} lh={1.3} truncate>
+              <LocalizedFiatDisplay
+                valueUSD={availableBorrowsUSD}
+                hideFractionDigits
+              />
+            </Text>
+          </div>
+        </div>
+      )}
+      <div ref={compact ? undefined : panelRef} className={classes.heroCard}>
         <Flex
           justify="space-between"
           align="center"
@@ -170,7 +212,7 @@ export const HealthFactorSummary = ({
                 }}
               />
             </Group>
-            <Group gap="sm" align="baseline" wrap="nowrap">
+            <Group gap="sm" align="baseline" wrap="nowrap" mih={38}>
               {healthFactorDiffers && (
                 <Text span c="dimmed" fz="xl" className={classes.hfValue}>
                   {`${originalHealthFactorDisplayable}`} ➔

@@ -29,3 +29,8 @@
   composes: sectionHeader;
   z-index: 3;
 }
+
+/* While a field is edited on a phone, only the slim summary stays pinned. */
+[data-field-editing] .sectionHeader {
+  position: static;
+}

@@ -1,0 +1,42 @@
+/* One row of fixed height, whatever the scenario contains. The prices change
+   on every keystroke and slider move, and assets come and go; if the chips
+   wrapped, each change would push the inputs being edited up or down. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+}
+
+.row > * {
+  flex-shrink: 0;
+}
+
+.row > .chips {
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Fades chips out at the edges as a hint that the row scrolls. The track's
+     padding matches, so nothing is faded when everything fits. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 16px,
+    #000 calc(100% - 16px),
+    transparent
+  );
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  width: max-content;
+  height: 36px;
+  padding: 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.track > * {
+  flex-shrink: 0;
+}

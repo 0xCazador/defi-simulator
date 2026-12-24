@@ -6,8 +6,8 @@ import {
   Badge,
   Button,
   Divider,
-  Flex,
   Popover,
+  ScrollArea,
   Text,
   Tooltip,
   Transition,
@@ -28,6 +28,7 @@ import { buildLiquidationPayload } from "../../utils/shareMint";
 import TokenIcon from "../TokenIcon";
 import LocalizedFiatDisplay from "../LocalizedFiatDisplay";
 import ShareButton from "../ShareButton";
+import classes from "./LiquidationScenario.module.css";
 
 type LiquidationScenarioProps = {
   data: ImmutableObject<HealthFactorData>;
@@ -73,15 +74,9 @@ export const LiquidationScenario = ({
 
   const noScenarioLabel = <Trans>No Liquidation Scenario Available</Trans>;
 
-  if (!scenario?.length)
-    return (
-      <Divider
-        my="sm"
-        variant="dashed"
-        label={noScenarioLabel}
-        labelPosition="center"
-      />
-    );
+  // The section keeps the same height with or without a scenario: one can come
+  // and go mid-edit, and the asset inputs sit right below.
+  const hasScenario: boolean = scenario.length > 0;
 
   return (
     <>
@@ -110,95 +105,107 @@ export const LiquidationScenario = ({
         timingFunction="ease"
       >
         {(styles) => (
-          <Flex
-            style={styles}
-            gap="sm"
-            justify="center"
-            align="center"
-            direction="row"
-            wrap="wrap"
-          >
-            <Popover width="300px" position="bottom" withArrow shadow="md">
-              <Popover.Target>
-                <ActionIcon aria-label={t`Price Liquidation Scenario`}>
-                  <FiAlertTriangle size={18} />
-                </ActionIcon>
-              </Popover.Target>
-              <Popover.Dropdown>
-                <Trans>
-                  <Text size="sm">
-                    This scenario shows one set of supplied-asset price drops
-                    that would bring the position to its liquidation threshold,
-                    with stable assets held at their present value. Treat it as
-                    illustrative, not predictive: liquidation risk also shifts
-                    with interest accruing over time, oracle prices, and risk
-                    parameters that Aave governance can change at any time.
-                    <a
-                      href="https://aave.com/help/borrowing/liquidations"
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ color: "var(--mantine-color-dark-0)" }}
-                    >
-                      {" Learn more about health factor & liquidations"}
-                    </a>
-                    .
-                  </Text>
-                </Trans>
-              </Popover.Dropdown>
-            </Popover>
-            {scenario.map((liqAsset) => {
-              const avatar = (
-                <TokenIcon
-                  symbol={liqAsset.symbol}
-                  size="24px"
-                  alt={`Logo for ${liqAsset.symbol}`}
-                />
-              );
-
-              return (
-                <Tooltip
-                  key={liqAsset.symbol}
-                  label={t`${liqAsset.symbol} liquidation price`}
-                  withArrow
+          <div style={styles} className={classes.row}>
+            {hasScenario ? (
+              <>
+                <Popover width="300px" position="bottom" withArrow shadow="md">
+                  <Popover.Target>
+                    <ActionIcon aria-label={t`Price Liquidation Scenario`}>
+                      <FiAlertTriangle size={18} />
+                    </ActionIcon>
+                  </Popover.Target>
+                  <Popover.Dropdown>
+                    <Trans>
+                      <Text size="sm">
+                        This scenario shows one set of supplied-asset price
+                        drops that would bring the position to its liquidation
+                        threshold, with stable assets held at their present
+                        value. Treat it as illustrative, not predictive:
+                        liquidation risk also shifts with interest accruing over
+                        time, oracle prices, and risk parameters that Aave
+                        governance can change at any time.
+                        <a
+                          href="https://aave.com/help/borrowing/liquidations"
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ color: "var(--mantine-color-dark-0)" }}
+                        >
+                          {" Learn more about health factor & liquidations"}
+                        </a>
+                        .
+                      </Text>
+                    </Trans>
+                  </Popover.Dropdown>
+                </Popover>
+                <ScrollArea
+                  className={classes.chips}
+                  type="hover"
+                  scrollbars="x"
+                  scrollbarSize={6}
                 >
-                  <Badge
-                    pl={0}
-                    size="lg"
-                    radius="lg"
-                    mr="sm"
-                    variant="light"
-                    color="gray"
-                    c="dimmed"
-                    leftSection={avatar}
-                  >
-                    <LocalizedFiatDisplay valueUSD={liqAsset.priceInUSD} />
-                  </Badge>
-                </Tooltip>
-              );
-            })}
-            <Button
-              variant="subtle"
-              color="gray"
-              size="compact-sm"
-              onClick={applyLiquidationScenario}
-            >
-              <Trans>Apply</Trans>
-            </Button>
-            <ShareButton
-              label={t`Share liquidation scenario`}
-              buildPayload={() => {
-                const market = markets.find((m) => m.id === currentMarket);
-                if (!market || !currentAddress || !scenario?.length)
-                  return null;
-                return buildLiquidationPayload(
-                  data,
-                  scenario,
-                  market,
-                  currentAddress,
-                );
-              }}
-            />
-          </Flex>
+                  <div className={classes.track}>
+                    {scenario.map((liqAsset) => {
+                      const avatar = (
+                        <TokenIcon
+                          symbol={liqAsset.symbol}
+                          size="24px"
+                          alt={`Logo for ${liqAsset.symbol}`}
+                        />
+                      );
+
+                      return (
+                        <Tooltip
+                          key={liqAsset.symbol}
+                          label={t`${liqAsset.symbol} liquidation price`}
+                          withArrow
+                        >
+                          <Badge
+                            pl={0}
+                            size="lg"
+                            radius="lg"
+                            variant="light"
+                            color="gray"
+                            c="dimmed"
+                            leftSection={avatar}
+                          >
+                            <LocalizedFiatDisplay
+                              valueUSD={liqAsset.priceInUSD}
+                            />
+                          </Badge>
+                        </Tooltip>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-sm"
+                  onClick={applyLiquidationScenario}
+                >
+                  <Trans>Apply</Trans>
+                </Button>
+                <ShareButton
+                  label={t`Share liquidation scenario`}
+                  buildPayload={() => {
+                    const market = markets.find((m) => m.id === currentMarket);
+                    if (!market || !currentAddress || !scenario?.length)
+                      return null;
+                    return buildLiquidationPayload(
+                      data,
+                      scenario,
+                      market,
+                      currentAddress,
+                    );
+                  }}
+                />
+              </>
+            ) : (
+              <Text size="sm" c="dimmed">
+                {noScenarioLabel}
+              </Text>
+            )}
+          </div>
         )}
       </Transition>
       {showLiquidation && <Divider my="sm" variant="dashed" />}

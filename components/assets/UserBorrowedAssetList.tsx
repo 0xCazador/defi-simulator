@@ -36,9 +36,10 @@ export const UserBorrowedAssetList = ({
   const market = markets.find((mkt) => mkt.id === currentMarket);
 
   return (
-    <div style={{ marginTop: "15px" }}>
+    <div style={{ marginTop: "15px" }} data-asset-section>
       <div
         className={classes.sectionHeaderBorrowed}
+        data-section-header
         style={{ "--summary-offset": `${summaryOffset}px` } as CSSProperties}
       >
         <Title order={4}>
